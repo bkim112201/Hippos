@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>GoBabyGo — Coin Display</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: #0f0f0f;
+      color: #fff;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 40px;
+      padding: 40px 24px;
+      overflow: hidden;
+    }
+
+    header {
+      text-align: center;
+    }
+    header h1 {
+      font-size: 28px;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+    }
+    header p {
+      font-size: 15px;
+      color: #888;
+      margin-top: 4px;
+    }
+
+    .coin-block {
+      text-align: center;
+    }
+    .coin-icon {
+      font-size: 80px;
+      line-height: 1;
+      margin-bottom: 16px;
+      display: block;
+    }
+    #coin-count {
+      font-size: 120px;
+      font-weight: 800;
+      color: #f5a623;
+      line-height: 1;
+      transition: transform 0.15s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+    #coin-count.pop {
+      transform: scale(1.15);
+    }
+    .coin-label {
+      font-size: 20px;
+      color: #888;
+      margin-top: 8px;
+    }
+
+    .stats-row {
+      display: flex;
+      gap: 24px;
+    }
+    .stat-card {
+      background: #1a1a1a;
+      border: 1px solid #2a2a2a;
+      border-radius: 12px;
+      padding: 20px 32px;
+      text-align: center;
+    }
+    .stat-value {
+      font-size: 36px;
+      font-weight: 700;
+      color: #fff;
+    }
+    .stat-label {
+      font-size: 13px;
+      color: #666;
+      margin-top: 4px;
+    }
+
+    .log-section {
+      width: 100%;
+      max-width: 480px;
+    }
+    .log-title {
+      font-size: 13px;
+      color: #555;
+      margin-bottom: 8px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+    }
+    #log {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    #log li {
+      font-size: 14px;
+      color: #888;
+      background: #161616;
+      padding: 6px 12px;
+      border-radius: 6px;
+      border-left: 3px solid #f5a623;
+      animation: fadeIn 0.3s ease;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(-6px); }
+      to   { opacity: 1; transform: none; }
+    }
+
+    .status-row { display: flex; align-items: center; gap: 8px; }
+    #dot { width: 10px; height: 10px; border-radius: 50%; background: #333; transition: background 0.3s; }
+    #dot.connected { background: #4ade80; }
+    #status { font-size: 13px; color: #555; }
+
+    .reset-btn {
+      background: transparent;
+      border: 1px solid #333;
+      color: #555;
+      padding: 8px 20px;
+      border-radius: 8px;
+      font-size: 13px;
+      cursor: pointer;
+      transition: border-color 0.2s, color 0.2s;
+    }
+    .reset-btn:hover { border-color: #e53e3e; color: #e53e3e; }
+  </style>
+</head>
+<body>
+
+  <header>
+    <h1>🏎️ GoBabyGo</h1>
+    <p>Ball Collection Game</p>
+  </header>
+
+  <div class="coin-block">
+    <span class="coin-icon">🪙</span>
+    <div id="coin-count">0</div>
+    <div class="coin-label">coins collected</div>
+  </div>
+
+  <div class="stats-row">
+    <div class="stat-card">
+      <div class="stat-value" id="balls-today">0</div>
+      <div class="stat-label">balls this session</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-value" id="last-time">—</div>
+      <div class="stat-label">last ball caught</div>
+    </div>
+  </div>
+
+  <div class="log-section">
+    <div class="log-title">Activity log</div>
+    <ul id="log"></ul>
+  </div>
+
+  <div class="status-row">
+    <div id="dot"></div>
+    <span id="status">Connecting...</span>
+  </div>
+
+  <button class="reset-btn" id="reset-btn">Reset coins</button>
+
+  <!-- Firebase SDK -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+    import { getDatabase, ref, set, onValue } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
+
+    // ─── PASTE YOUR FIREBASE CONFIG HERE ───────────────────────────────────────
+    const firebaseConfig = {
+  apiKey: "AIzaSyDD8GzjUDB8ecfkOWA2-i-jM5WFHxATXcE",
+  authDomain: "gohippo-f8dbc.firebaseapp.com",
+  databaseURL: "https://gohippo-f8dbc-default-rtdb.firebaseio.com",
+  projectId: "gohippo-f8dbc",
+  storageBucket: "gohippo-f8dbc.firebasestorage.app",
+  messagingSenderId: "669999484208",
+  appId: "1:669999484208:web:ad2e5da076851a5fef4cf5",
+  measurementId: "G-BPPH9J69WJ"
+};
+    // ───────────────────────────────────────────────────────────────────────────
+
+    const app = initializeApp(firebaseConfig);
+    const db  = getDatabase(app);
+    const coinsRef = ref(db, "coins");
+
+    const countEl     = document.getElementById("coin-count");
+    const ballsEl     = document.getElementById("balls-today");
+    const lastTimeEl  = document.getElementById("last-time");
+    const logEl       = document.getElementById("log");
+    const dot         = document.getElementById("dot");
+    const statusEl    = document.getElementById("status");
+    const resetBtn    = document.getElementById("reset-btn");
+
+    let prevCoins = null;
+
+    onValue(coinsRef, snapshot => {
+      const coins = snapshot.val() || 0;
+
+      dot.classList.add("connected");
+      statusEl.textContent = "Live";
+
+      countEl.textContent = coins;
+      countEl.classList.remove("pop");
+      void countEl.offsetWidth; // force reflow
+      countEl.classList.add("pop");
+      setTimeout(() => countEl.classList.remove("pop"), 200);
+
+      if (prevCoins !== null && coins > prevCoins) {
+        const diff = coins - prevCoins;
+        ballsEl.textContent = (parseInt(ballsEl.textContent) || 0) + diff;
+
+        const now = new Date();
+        const timeStr = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+        lastTimeEl.textContent = timeStr;
+
+        const li = document.createElement("li");
+        li.textContent = `${timeStr} — Ball caught! +${diff} coin${diff > 1 ? 's' : ''} (total: ${coins})`;
+        logEl.prepend(li);
+
+        // Keep log to 10 entries
+        while (logEl.children.length > 10) logEl.removeChild(logEl.lastChild);
+      }
+
+      prevCoins = coins;
+    });
+
+    resetBtn.addEventListener("click", () => {
+      if (confirm("Reset coin count to 0?")) {
+        set(coinsRef, 0);
+        ballsEl.textContent = 0;
+        lastTimeEl.textContent = "—";
+        logEl.innerHTML = "";
+        prevCoins = 0;
+      }
+    });
+  </script>
+</body>
+</html>
